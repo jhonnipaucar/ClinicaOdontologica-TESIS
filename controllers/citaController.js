@@ -1,0 +1,51 @@
+// controllers/citaController.js
+const Cita = require('../models/citaModel');
+
+const crearCita = async (req, res) => {
+    try {
+        const resultado = await Cita.agendarCita(req.body);
+        res.status(201).json({
+            mensaje: '✅ Cita agendada con éxito',
+            id_cita: resultado.insertId
+        });
+    } catch (error) {
+        console.error('Error al agendar cita:', error);
+        res.status(500).json({ mensaje: 'Error interno del servidor' });
+    }
+};
+
+const listarCitas = async (req, res) => {
+    try {
+        const citas = await Cita.obtenerCitas();
+        res.status(200).json(citas);
+    } catch (error) {
+        console.error('Error al obtener citas:', error);
+        res.status(500).json({ mensaje: 'Error interno del servidor' });
+    }
+};
+
+// 👉 NUEVAS FUNCIONES DEL CONTROLADOR
+const modificarCita = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const resultado = await Cita.actualizarCita(id, req.body);
+        if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+        res.status(200).json({ mensaje: '✅ Cita actualizada correctamente' });
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al actualizar cita' });
+    }
+};
+
+const borrarCita = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const resultado = await Cita.eliminarCita(id);
+        if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+        res.status(200).json({ mensaje: '✅ Cita eliminada' });
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al eliminar cita' });
+    }
+};
+
+// Actualiza tu export final
+module.exports = { crearCita, listarCitas, modificarCita, borrarCita };

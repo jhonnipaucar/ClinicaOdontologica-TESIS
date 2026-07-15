@@ -1,6 +1,16 @@
 // models/citaModel.js
 const db = require('../config/db');
 
+// 👉 NUEVA FUNCIÓN: Busca si el doctor ya tiene cita a esa hora (Regla de Oro)
+const validarDisponibilidad = async (id_usuario, fecha_hora) => {
+    const query = `
+        SELECT * FROM citas 
+        WHERE id_usuario = ? AND fecha_hora = ? AND estado = 'programada'
+    `;
+    const [filas] = await db.execute(query, [id_usuario, fecha_hora]);
+    return filas;
+};
+
 const agendarCita = async (datos) => {
     const { id_paciente, id_usuario, fecha_hora, motivo } = datos;
     const query = `
@@ -25,7 +35,6 @@ const obtenerCitas = async () => {
     return filas;
 };
 
-// 👉 NUEVAS FUNCIONES PARA CITAS
 const actualizarCita = async (id, datos) => {
     const { fecha_hora, motivo, estado } = datos;
     const query = `
@@ -38,11 +47,17 @@ const actualizarCita = async (id, datos) => {
 };
 
 const eliminarCita = async (id) => {
-    // Físicamente borramos la cita de la base de datos (útil si se creó por error)
+    // Físicamente borramos la cita de la base de datos
     const query = 'DELETE FROM citas WHERE id_cita = ?';
     const [resultado] = await db.execute(query, [id]);
     return resultado;
 };
 
-// Actualiza tu export final
-module.exports = { agendarCita, obtenerCitas, actualizarCita, eliminarCita };
+// Actualizamos el export final incluyendo validarDisponibilidad
+module.exports = { 
+    validarDisponibilidad, 
+    agendarCita, 
+    obtenerCitas, 
+    actualizarCita, 
+    eliminarCita 
+};

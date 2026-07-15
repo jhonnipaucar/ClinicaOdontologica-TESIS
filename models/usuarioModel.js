@@ -37,5 +37,25 @@ const eliminarUsuario = async (id) => {
     return resultado;
 };
 
-// Actualiza tu export final
-module.exports = { crearUsuario, obtenerUsuarios, actualizarUsuario, eliminarUsuario };
+// Añade esta función a tu usuarioModel.js
+const obtenerUsuarioPorEmail = async (email) => {
+    // Aquí sí traemos el password para poder compararlo en el controlador
+    const query = 'SELECT * FROM usuarios WHERE email = ?';
+    const [filas] = await db.execute(query, [email]);
+    return filas[0]; // Retorna el usuario si existe, o undefined si no
+};
+
+const obtenerUsuarioPorId = async (id) => {
+    const query = 'SELECT * FROM usuarios WHERE id_usuario = ?';
+    const [filas] = await db.execute(query, [id]);
+    return filas[0]; // Retorna solo un usuario
+};
+
+const cambiarClave = async (id, nuevaClave) => {
+    const query = 'UPDATE usuarios SET password = ? WHERE id_usuario = ?';
+    const [resultado] = await db.execute(query, [nuevaClave, id]);
+    return resultado;
+};
+
+// Actualiza tu export final para incluirla
+module.exports = { crearUsuario, obtenerUsuarios, actualizarUsuario, eliminarUsuario, obtenerUsuarioPorEmail, obtenerUsuarioPorId, cambiarClave };

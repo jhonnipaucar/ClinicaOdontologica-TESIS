@@ -3,11 +3,62 @@ const Cita = require('../models/citaModel');
 
 const crearCita = async (req, res) => {
     try {
-        const resultado = await Cita.agendarCita(req.body);
+        const { id_paciente, id_usuario, fecha_hora, motivo } = req.body;
+
+        // ---------------------------------------------------------
+        // ESCUDO DE VALIDACIONES (REGLA DE ORO)
+        // ---------------------------------------------------------
+        
+        // Convertimos el string a fecha para hacer los cálculos
+        const fechaCita = new Date(fecha_hora);
+        const fechaActual = new Date();
+
+        // VALIDACIÓN 1: ¿Es una cita en el pasado?
+        if (fechaCita < fechaActual) {
+            return res.status(400).json({ 
+                mensaje: '❌ No puedes agendar una cita en una fecha u hora que ya pasó.' 
+            });
+        }
+
+        // VALIDACIÓN 2: ¿Está dentro del horario de la clínica (8:00 AM a 6:00 PM)?
+        const hora = fechaCita.getHours();
+        if (hora < 8 || hora >= 18) {
+            return res.status(400).json({ 
+                mensaje: '❌ El horario seleccionado está fuera de la jornada laboral (08:00 a 18:00).' 
+            });
+        }
+
+        // VALIDACIÓN 3: ¿El doctor ya está ocupado?
+        // Tomamos la fecha exacta del frontend y la adaptamos para MySQL sin tocar la zona horaria
+        let fechaMySQL = fecha_hora.replace('T', ' ');
+        if (fechaMySQL.length === 16) {
+            fechaMySQL += ':00'; // Le añadimos los segundos si faltan
+        }
+        
+        const citasExistentes = await Cita.validarDisponibilidad(id_usuario, fechaMySQL);
+        if (citasExistentes.length > 0) {
+            return res.status(400).json({ 
+                mensaje: '❌ El doctor ya tiene una cita médica programada exactamente en este horario.' 
+            });
+        }
+
+        // ---------------------------------------------------------
+        // FIN DE VALIDACIONES - GUARDAR EN BASE DE DATOS
+        // ---------------------------------------------------------
+
+        // Guardamos la cita pasando el objeto con la fecha formateada correctamente
+        const resultado = await Cita.agendarCita({
+            id_paciente,
+            id_usuario,
+            fecha_hora: fechaMySQL,
+            motivo
+        });
+
         res.status(201).json({
             mensaje: '✅ Cita agendada con éxito',
             id_cita: resultado.insertId
         });
+
     } catch (error) {
         console.error('Error al agendar cita:', error);
         res.status(500).json({ mensaje: 'Error interno del servidor' });
@@ -24,7 +75,6 @@ const listarCitas = async (req, res) => {
     }
 };
 
-// 👉 NUEVAS FUNCIONES DEL CONTROLADOR
 const modificarCita = async (req, res) => {
     try {
         const { id } = req.params;
@@ -47,5 +97,5 @@ const borrarCita = async (req, res) => {
     }
 };
 
-// Actualiza tu export final
+// Se mantienen todos tus exports originales
 module.exports = { crearCita, listarCitas, modificarCita, borrarCita };

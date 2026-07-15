@@ -1,11 +1,9 @@
-// routes/odontogramaRoutes.js
 const express = require('express');
 const router = express.Router();
-const { agregarDiente, listarOdontograma, modificarDiente } = require('../controllers/odontogramaController');
+const { guardarOdontograma, obtenerOdontograma } = require('../controllers/odontogramaController');
 
-router.post('/', agregarDiente);
-// 👉 Fíjate que la ruta GET pide el id_historial
-router.get('/:id_historial', listarOdontograma); 
-router.put('/:id', modificarDiente);
+// Rutas para leer y guardar el odontograma usando el ID del paciente
+router.get('/:id_paciente', obtenerOdontograma);
+router.post('/:id_paciente', guardarOdontograma);
 
 module.exports = router;

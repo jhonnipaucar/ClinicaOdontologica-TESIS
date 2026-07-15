@@ -1,12 +1,15 @@
-// routes/usuarioRoutes.js
 const express = require('express');
 const router = express.Router();
-const { registrarUsuario, listarUsuarios, modificarUsuario, borrarUsuario } = require('../controllers/usuarioController');
+const usuarioController = require('../controllers/usuarioController');
 
-// Rutas para usuarios
-router.post('/', registrarUsuario);
-router.get('/', listarUsuarios);
-router.put('/:id', modificarUsuario);
-router.delete('/:id', borrarUsuario);
+// 1. Rutas específicas (estáticas) DEBEN ir primero
+router.post('/login', usuarioController.loginUsuario);
+router.put('/cambiar-password', usuarioController.actualizarPassword);
+
+// 2. Rutas generales o dinámicas (con :id) van después
+router.get('/', usuarioController.listarUsuarios);
+router.post('/', usuarioController.registrarUsuario);
+router.put('/:id', usuarioController.modificarUsuario);
+router.delete('/:id', usuarioController.borrarUsuario);
 
 module.exports = router;

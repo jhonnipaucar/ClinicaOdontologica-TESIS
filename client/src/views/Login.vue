@@ -45,14 +45,33 @@
           </div>
           
           <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Contraseña</label>
-            <input 
-              v-model="formulario.password" 
-              type="password" 
-              required 
-              class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all bg-slate-50 focus:bg-white text-sm font-medium text-slate-700" 
-              placeholder="••••••••"
-            >
+            <div class="flex justify-between items-center mb-1.5">
+              <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Contraseña</label>
+              <button 
+                type="button" 
+                @click="abrirModalOlvidoPassword" 
+                class="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline transition-colors"
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+            <div class="relative">
+              <input 
+                v-model="formulario.password" 
+                :type="mostrarPassword ? 'text' : 'password'" 
+                required 
+                class="w-full px-4 py-3 pr-11 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all bg-slate-50 focus:bg-white text-sm font-medium text-slate-700" 
+                placeholder="••••••••"
+              >
+              <button 
+                type="button" 
+                @click="mostrarPassword = !mostrarPassword" 
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 text-sm select-none"
+                title="Ver/Ocultar contraseña"
+              >
+                {{ mostrarPassword ? '👁️' : '🙈' }}
+              </button>
+            </div>
           </div>
 
           <button 
@@ -79,6 +98,7 @@ import api from '../services/api';
 import Swal from 'sweetalert2';
 
 const router = useRouter();
+const mostrarPassword = ref(false);
 
 const formulario = ref({
   email: '',
@@ -103,7 +123,7 @@ const procesarLogin = async () => {
       timer: 2000,
       showConfirmButton: false
     }).then(() => {
-      router.push('/');
+      router.push('/dashboard');
     });
 
   } catch (error) {
@@ -117,6 +137,45 @@ const procesarLogin = async () => {
       icon: 'error',
       confirmButtonColor: '#ef4444'
     });
+  }
+};
+
+const abrirModalOlvidoPassword = async () => {
+  const { value: email } = await Swal.fire({
+    title: '¿Olvidaste tu Contraseña?',
+    text: 'Ingresa tu correo electrónico registrado para solicitar al administrador el restablecimiento de tu clave.',
+    input: 'email',
+    inputPlaceholder: 'ejemplo@correo.com',
+    showCancelButton: true,
+    confirmButtonText: 'Enviar Solicitud',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#2563eb',
+    cancelButtonColor: '#94a3b8',
+    inputValidator: (value) => {
+      if (!value) {
+        return 'Debes ingresar tu correo electrónico registrado';
+      }
+    }
+  });
+
+  if (email) {
+    try {
+      const respuesta = await api.post('/usuarios/solicitar-reset-password', { email });
+      Swal.fire({
+        title: '¡Solicitud Registrada!',
+        text: respuesta.data.mensaje,
+        icon: 'success',
+        confirmButtonColor: '#2563eb'
+      });
+    } catch (error) {
+      const mensajeError = error.response?.data?.mensaje || 'No se pudo procesar la solicitud.';
+      Swal.fire({
+        title: 'Atención',
+        text: mensajeError,
+        icon: 'warning',
+        confirmButtonColor: '#ef4444'
+      });
+    }
   }
 };
 </script>

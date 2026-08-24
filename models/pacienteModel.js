@@ -40,14 +40,23 @@ const obtenerPacientesInactivos = async () => {
 // No olvides exportarla al final del archivo:
 // module.exports = { crearPaciente, obtenerPacientes, obtenerPacientesInactivos, actualizarPaciente, eliminarPaciente };
 
-const actualizarPaciente = async (id, datos) => {
-    const { nombre, apellido, telefono, email, direccion } = datos;
+const actualizarPaciente = async (id, datos, connection = db) => {
+    const { cedula, nombre, apellido, fecha_nacimiento, telefono, email, direccion } = datos;
     const query = `
         UPDATE pacientes 
-        SET nombre = ?, apellido = ?, telefono = ?, email = ?, direccion = ? 
+        SET cedula = ?, nombre = ?, apellido = ?, fecha_nacimiento = ?, telefono = ?, email = ?, direccion = ? 
         WHERE id_paciente = ?
     `;
-    const [resultado] = await db.execute(query, [nombre, apellido, telefono, email, direccion, id]);
+    const [resultado] = await connection.execute(query, [
+        cedula, 
+        nombre, 
+        apellido, 
+        fecha_nacimiento || null, 
+        telefono || null, 
+        email || null, 
+        direccion || null, 
+        id
+    ]);
     return resultado;
 };
 
@@ -64,4 +73,10 @@ const activarPaciente = async (id) => {
     return resultado;
 };
 
-module.exports = { crearPaciente, obtenerPacientes, actualizarPaciente, eliminarPaciente, obtenerPacientesInactivos, activarPaciente };
+const obtenerPacientePorIdUsuario = async (id_usuario) => {
+    const query = 'SELECT * FROM pacientes WHERE id_usuario = ?';
+    const [filas] = await db.execute(query, [id_usuario]);
+    return filas[0] || null;
+};
+
+module.exports = { crearPaciente, obtenerPacientes, actualizarPaciente, eliminarPaciente, obtenerPacientesInactivos, activarPaciente, obtenerPacientePorIdUsuario };

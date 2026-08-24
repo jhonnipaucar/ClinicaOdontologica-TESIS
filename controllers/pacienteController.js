@@ -1,5 +1,6 @@
 // controllers/pacienteController.js
 const Paciente = require('../models/pacienteModel');
+const Cita = require('../models/citaModel');
 const db = require('../config/db'); // Importamos db para controlar la transacción
 const bcrypt = require('bcrypt');
 
@@ -81,32 +82,77 @@ const listarPacientesInactivos = async (req, res) => {
 };
 
 const modificarPaciente = async (req, res) => {
+    const connection = await db.getConnection();
     try {
-        const { id } = req.params; 
-        const resultado = await Paciente.actualizarPaciente(id, req.body);
-        
-        if (resultado.affectedRows === 0) {
+        await connection.beginTransaction();
+        const { id } = req.params;
+        const { nombre, apellido, email } = req.body;
+
+        // 1. Obtener id_usuario asociado al paciente
+        const [pacientes] = await connection.execute('SELECT id_usuario FROM pacientes WHERE id_paciente = ?', [id]);
+        if (pacientes.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ mensaje: 'Paciente no encontrado' });
         }
-        res.status(200).json({ mensaje: '✅ Datos del paciente actualizados' });
+
+        const id_usuario = pacientes[0].id_usuario;
+
+        // 2. Actualizar paciente en la tabla pacientes
+        const resultado = await Paciente.actualizarPaciente(id, req.body, connection);
+
+        if (resultado.affectedRows === 0) {
+            await connection.rollback();
+            return res.status(404).json({ mensaje: 'Paciente no encontrado' });
+        }
+
+        // 3. Si tiene cuenta de usuario asociada, actualizar también en la tabla usuarios (nombre, apellido, email)
+        if (id_usuario) {
+            await connection.execute(
+                'UPDATE usuarios SET nombre = ?, apellido = ?, email = ? WHERE id_usuario = ?',
+                [nombre, apellido, email, id_usuario]
+            );
+        }
+
+        await connection.commit();
+        res.status(200).json({ mensaje: '✅ Datos del paciente actualizados con éxito' });
     } catch (error) {
+        await connection.rollback();
         console.error('Error al actualizar paciente:', error);
-        res.status(500).json({ mensaje: 'Error interno del servidor' });
+
+        if (error.code === 'ER_DUP_ENTRY') {
+            if (error.message?.includes('email') || error.sqlMessage?.includes('email')) {
+                return res.status(400).json({ mensaje: '❌ El correo electrónico ya está registrado por otro usuario' });
+            }
+            return res.status(400).json({ mensaje: '❌ La cédula ya está registrada en el sistema' });
+        }
+
+        res.status(500).json({ mensaje: 'Error interno del servidor al actualizar paciente' });
+    } finally {
+        connection.release();
     }
 };
 
 const borrarPaciente = async (req, res) => {
     try {
         const { id } = req.params;
+
+        // 🌟 VALIDACIÓN: No se puede archivar un paciente si tiene citas pendientes
+        const tienePendientes = await Cita.tieneCitasPendientesPaciente(id);
+        if (tienePendientes) {
+            return res.status(400).json({ 
+                mensaje: '❌ No se puede archivar el paciente porque tiene citas pendientes programadas. Cancela o completa sus citas primero.' 
+            });
+        }
+
         const resultado = await Paciente.eliminarPaciente(id);
         
         if (resultado.affectedRows === 0) {
             return res.status(404).json({ mensaje: 'Paciente no encontrado' });
         }
-        res.status(200).json({ mensaje: '✅ Paciente eliminado correctamente' });
+        res.status(200).json({ mensaje: '✅ Paciente archivado correctamente' });
     } catch (error) {
-        console.error('Error al eliminar paciente:', error);
-        res.status(500).json({ mensaje: 'Error interno del servidor' });
+        console.error('Error al archivar paciente:', error);
+        res.status(500).json({ mensaje: 'Error interno del servidor al archivar paciente' });
     }
 };
 

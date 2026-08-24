@@ -18,6 +18,24 @@
 
     <div v-if="esAdministrador">
       
+      <!-- Banner de Notificación de Solicitudes de Clave -->
+      <div v-if="solicitudesReset.length > 0" class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-sm">
+            🔑
+          </div>
+          <div>
+            <h4 class="font-extrabold text-amber-900 text-sm">
+              {{ solicitudesReset.length }} {{ solicitudesReset.length === 1 ? 'paciente solicitó' : 'pacientes solicitaron' }} restablecer contraseña
+            </h4>
+            <p class="text-xs text-amber-700 font-medium">Revisa el menú de Pacientes para asignarles su nueva clave de acceso.</p>
+          </div>
+        </div>
+        <router-link to="/pacientes" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition-all">
+          Atender en Pacientes &rarr;
+        </router-link>
+      </div>
+      
       <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm mb-8">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div class="bg-white border border-slate-100 rounded-xl p-8 flex flex-col items-center justify-center shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)] hover:border-blue-200 transition-all">
@@ -211,14 +229,18 @@ const mostrarModalOdontograma = ref(false);
 const abrirModalOdontograma = () => mostrarModalOdontograma.value = true;
 const cerrarModalOdontograma = () => mostrarModalOdontograma.value = false;
 
+const solicitudesReset = ref([]);
+
 const cargarDatosBase = async () => {
   try {
-    const [resPacientes, resCitas] = await Promise.all([
+    const [resPacientes, resCitas, resReset] = await Promise.all([
       api.get('/pacientes').catch(() => ({ data: [] })),
-      api.get('/citas').catch(() => ({ data: [] }))
+      api.get('/citas').catch(() => ({ data: [] })),
+      api.get('/usuarios/solicitudes-reset').catch(() => ({ data: [] }))
     ]);
     pacientes.value = resPacientes.data;
     citas.value = resCitas.data;
+    solicitudesReset.value = resReset.data || [];
   } catch (error) {
     console.error('Error al cargar datos:', error);
   }

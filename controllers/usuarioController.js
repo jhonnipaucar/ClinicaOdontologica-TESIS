@@ -1,5 +1,6 @@
 // controllers/usuarioController.js
 const Usuario = require('../models/usuarioModel');
+const Paciente = require('../models/pacienteModel');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt'); // 🌟 Importamos bcrypt
 
@@ -71,8 +72,13 @@ const loginUsuario = async (req, res) => {
         if (!usuario) {
             return res.status(404).json({ mensaje: '❌ Correo no registrado en el sistema' });
         }
-        // 🌟 NUEVO: Bloqueo de usuarios inactivos
-        if (usuario.estado === 'inactivo') {
+        // 🌟 Bloqueo de usuarios inactivos / pacientes archivados (estado = 0)
+        if (usuario.rol === 'cliente') {
+            const paciente = await Paciente.obtenerPacientePorIdUsuario(usuario.id_usuario);
+            if (paciente && (paciente.estado === 0 || paciente.estado === false || paciente.estado === '0')) {
+                return res.status(403).json({ mensaje: '❌ Tu cuenta ha sido desactivada por la clínica. Comunícate con nosotros para más información.' });
+            }
+        } else if (usuario.estado === 'inactivo' || usuario.estado === 0 || usuario.estado === false) {
             return res.status(403).json({ mensaje: '❌ Tu cuenta ha sido desactivada. Comunícate con la clínica para más información.' });
         }
 
@@ -127,6 +133,10 @@ const actualizarPassword = async (req, res) => {
     try {
         const { id_usuario, passwordActual, passwordNueva } = req.body;
 
+        if (!passwordNueva || passwordNueva.length < 8 || !/[a-zA-Z]/.test(passwordNueva) || !/\d/.test(passwordNueva)) {
+            return res.status(400).json({ mensaje: '❌ La nueva contraseña debe tener al menos 8 caracteres e incluir letras y números.' });
+        }
+
         // 1. Buscamos al usuario
         const usuario = await Usuario.obtenerUsuarioPorId(id_usuario);
         if (!usuario) {
@@ -153,11 +163,93 @@ const actualizarPassword = async (req, res) => {
     }
 };
 
+const solicitarResetPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ mensaje: '❌ Debes ingresar tu correo electrónico' });
+        }
+
+        const emailTrimmed = email.trim();
+        const usuario = await Usuario.obtenerUsuarioPorEmail(emailTrimmed);
+
+        if (!usuario) {
+            return res.status(404).json({ mensaje: '❌ No se encontró ninguna cuenta registrada con este correo electrónico' });
+        }
+
+        // Solo se permite a clientes solicitar el restablecimiento
+        if (usuario.rol !== 'cliente') {
+            return res.status(400).json({ mensaje: '❌ Las solicitudes automáticas son para cuentas de pacientes. Si eres médico o administrador, contacta a soporte.' });
+        }
+
+        await Usuario.crearSolicitudResetPassword(usuario.id_usuario, usuario.email);
+
+        res.status(200).json({
+            mensaje: '✅ Solicitud enviada correctamente. El administrador ha sido notificado para restablecer tu clave.'
+        });
+
+    } catch (error) {
+        console.error('Error al solicitar reset de clave:', error);
+        res.status(500).json({ mensaje: 'Error interno del servidor al procesar la solicitud' });
+    }
+};
+
+const listarSolicitudesReset = async (req, res) => {
+    try {
+        const solicitudes = await Usuario.obtenerSolicitudesPendientes();
+        res.status(200).json(solicitudes);
+    } catch (error) {
+        console.error('Error al obtener solicitudes de reset:', error);
+        res.status(500).json({ mensaje: 'Error interno del servidor' });
+    }
+};
+
+const resetPasswordPorAdmin = async (req, res) => {
+    try {
+        const { id_usuario, email, nuevaPassword } = req.body;
+
+        if ((!id_usuario && !email) || !nuevaPassword) {
+            return res.status(400).json({ mensaje: '❌ Falta el usuario, correo o la nueva contraseña' });
+        }
+
+        if (nuevaPassword.length < 8 || !/[a-zA-Z]/.test(nuevaPassword) || !/\d/.test(nuevaPassword)) {
+            return res.status(400).json({ mensaje: '❌ La contraseña debe tener al menos 8 caracteres e incluir letras y números.' });
+        }
+
+        let usuario = null;
+        if (id_usuario) {
+            usuario = await Usuario.obtenerUsuarioPorId(id_usuario);
+        }
+        if (!usuario && email) {
+            usuario = await Usuario.obtenerUsuarioPorEmail(email.trim());
+        }
+
+        if (!usuario) {
+            return res.status(404).json({ mensaje: '❌ No se encontró la cuenta de usuario asociada a este paciente' });
+        }
+
+        const saltRounds = 10;
+        const passwordHasheada = await bcrypt.hash(nuevaPassword, saltRounds);
+
+        await Usuario.cambiarClave(usuario.id_usuario, passwordHasheada);
+        await Usuario.atenderSolicitudReset(usuario.id_usuario, usuario.email);
+
+        res.status(200).json({ mensaje: '✅ Contraseña restablecida con éxito por el administrador' });
+
+    } catch (error) {
+        console.error('Error al resetear clave por admin:', error);
+        res.status(500).json({ mensaje: 'Error al cambiar la contraseña' });
+    }
+};
+
 module.exports = { 
     registrarUsuario, 
     listarUsuarios, 
     modificarUsuario, 
     borrarUsuario, 
     loginUsuario, 
-    actualizarPassword 
+    actualizarPassword,
+    solicitarResetPassword,
+    listarSolicitudesReset,
+    resetPasswordPorAdmin
 };

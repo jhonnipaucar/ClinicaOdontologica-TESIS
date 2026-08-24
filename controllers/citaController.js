@@ -28,17 +28,25 @@ const crearCita = async (req, res) => {
             });
         }
 
-        // VALIDACIÓN 3: ¿El doctor ya está ocupado?
-        // Tomamos la fecha exacta del frontend y la adaptamos para MySQL sin tocar la zona horaria
+        // Adaptamos la fecha para MySQL
         let fechaMySQL = fecha_hora.replace('T', ' ');
         if (fechaMySQL.length === 16) {
             fechaMySQL += ':00'; // Le añadimos los segundos si faltan
         }
-        
-        const citasExistentes = await Cita.validarDisponibilidad(id_usuario, fechaMySQL);
-        if (citasExistentes.length > 0) {
+
+        // VALIDACIÓN 3: ¿El doctor ya está ocupado?
+        const citasDoctor = await Cita.validarDisponibilidadDoctor(id_usuario, fechaMySQL);
+        if (citasDoctor.length > 0) {
             return res.status(400).json({ 
                 mensaje: '❌ El doctor ya tiene una cita médica programada exactamente en este horario.' 
+            });
+        }
+
+        // VALIDACIÓN 4: ¿El paciente ya tiene una cita médica en este mismo horario con otro u otro doctor?
+        const citasPaciente = await Cita.validarDisponibilidadPaciente(id_paciente, fechaMySQL);
+        if (citasPaciente.length > 0) {
+            return res.status(400).json({ 
+                mensaje: '❌ El paciente ya tiene una cita médica programada en este mismo horario.' 
             });
         }
 
@@ -46,7 +54,6 @@ const crearCita = async (req, res) => {
         // FIN DE VALIDACIONES - GUARDAR EN BASE DE DATOS
         // ---------------------------------------------------------
 
-        // Guardamos la cita pasando el objeto con la fecha formateada correctamente
         const resultado = await Cita.agendarCita({
             id_paciente,
             id_usuario,
@@ -78,10 +85,31 @@ const listarCitas = async (req, res) => {
 const modificarCita = async (req, res) => {
     try {
         const { id } = req.params;
+        const { fecha_hora, motivo, estado } = req.body;
+
+        // Si se modifica la cita a un estado distinto a cancelada y se envía la fecha, validamos disponibilidad
+        if (estado !== 'cancelada' && fecha_hora) {
+            let fechaMySQL = fecha_hora.replace('T', ' ');
+            if (fechaMySQL.length === 16) fechaMySQL += ':00';
+
+            const citaActual = await Cita.obtenerCitaPorId(id);
+            if (citaActual) {
+                const doctorOcupado = await Cita.validarDisponibilidadDoctor(citaActual.id_usuario, fechaMySQL, id);
+                if (doctorOcupado.length > 0) {
+                    return res.status(400).json({ mensaje: '❌ El doctor ya tiene otra cita en este horario.' });
+                }
+                const pacienteOcupado = await Cita.validarDisponibilidadPaciente(citaActual.id_paciente, fechaMySQL, id);
+                if (pacienteOcupado.length > 0) {
+                    return res.status(400).json({ mensaje: '❌ El paciente ya tiene otra cita en este horario.' });
+                }
+            }
+        }
+
         const resultado = await Cita.actualizarCita(id, req.body);
         if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'Cita no encontrada' });
         res.status(200).json({ mensaje: '✅ Cita actualizada correctamente' });
     } catch (error) {
+        console.error('Error al actualizar cita:', error);
         res.status(500).json({ mensaje: 'Error al actualizar cita' });
     }
 };
@@ -97,5 +125,4 @@ const borrarCita = async (req, res) => {
     }
 };
 
-// Se mantienen todos tus exports originales
 module.exports = { crearCita, listarCitas, modificarCita, borrarCita };

@@ -11,7 +11,7 @@
         
         <nav class="px-3 space-y-1.5">
           <!-- Panel General: Visible para TODOS -->
-          <router-link to="/" class="flex items-center gap-3 px-4 py-2.5 text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 rounded-xl font-medium transition-all" active-class="bg-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] text-blue-600 font-semibold">
+          <router-link to="/dashboard" class="flex items-center gap-3 px-4 py-2.5 text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 rounded-xl font-medium transition-all" active-class="bg-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] text-blue-600 font-semibold">
             <span class="text-base">✨</span> Panel General
           </router-link>
           
@@ -63,17 +63,32 @@
         <form @submit.prevent="procesarCambioPassword" class="p-6 space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">Contraseña Actual</label>
-            <input v-model="formPassword.passwordActual" type="password" required class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm">
+            <div class="relative">
+              <input v-model="formPassword.passwordActual" :type="verContrasenas ? 'text' : 'password'" required class="w-full px-3 py-2 pr-10 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm">
+              <button type="button" @click="verContrasenas = !verContrasenas" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm select-none">
+                {{ verContrasenas ? '👁️' : '🙈' }}
+              </button>
+            </div>
           </div>
           
           <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">Nueva Contraseña</label>
-            <input v-model="formPassword.passwordNueva" type="password" required minlength="6" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm">
+            <label class="block text-xs font-bold text-slate-500 mb-1">Nueva Contraseña (Mín. 8 caract., letras y números)</label>
+            <div class="relative">
+              <input v-model="formPassword.passwordNueva" :type="verContrasenas ? 'text' : 'password'" required minlength="8" class="w-full px-3 py-2 pr-10 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm" placeholder="Ej: Clinica2026">
+              <button type="button" @click="verContrasenas = !verContrasenas" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm select-none">
+                {{ verContrasenas ? '👁️' : '🙈' }}
+              </button>
+            </div>
           </div>
 
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">Confirmar Nueva Contraseña</label>
-            <input v-model="formPassword.confirmarPassword" type="password" required minlength="6" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm">
+            <div class="relative">
+              <input v-model="formPassword.confirmarPassword" :type="verContrasenas ? 'text' : 'password'" required minlength="8" class="w-full px-3 py-2 pr-10 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 text-sm" placeholder="Repite la contraseña">
+              <button type="button" @click="verContrasenas = !verContrasenas" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm select-none">
+                {{ verContrasenas ? '👁️' : '🙈' }}
+              </button>
+            </div>
           </div>
 
           <div class="pt-2 flex gap-3">
@@ -93,14 +108,16 @@ import { ref, watch, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import api from './services/api'; 
 import Swal from 'sweetalert2';
+import { validarPasswordSegura } from './utils/validaciones';
 
 const route = useRoute();
 const router = useRouter();
 const usuarioActual = ref(null);
+const verContrasenas = ref(false);
 
 // Lógica para ocultar el menú en /login y /bienvenida
 const mostrarMenu = computed(() => {
-  return route.path !== '/login' && route.path !== '/bienvenida';
+  return route.path !== '/login' && route.path !== '/bienvenida' && route.path !== '/';
 });
 
 const mostrarModal = ref(false);
@@ -131,6 +148,15 @@ const abrirModalPassword = () => {
 };
 
 const procesarCambioPassword = async () => {
+  if (!validarPasswordSegura(formPassword.value.passwordNueva)) {
+    return Swal.fire({
+      title: 'Contraseña no válida',
+      text: 'La nueva contraseña debe tener al menos 8 caracteres e incluir letras y números.',
+      icon: 'warning',
+      confirmButtonColor: '#f59e0b'
+    });
+  }
+
   if (formPassword.value.passwordNueva !== formPassword.value.confirmarPassword) {
     return Swal.fire({
       title: 'Atención',

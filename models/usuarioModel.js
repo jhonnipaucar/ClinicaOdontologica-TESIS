@@ -58,4 +58,79 @@ const cambiarClave = async (id, nuevaClave) => {
 };
 
 // Actualiza tu export final para incluirla
-module.exports = { crearUsuario, obtenerUsuarios, actualizarUsuario, eliminarUsuario, obtenerUsuarioPorEmail, obtenerUsuarioPorId, cambiarClave };
+// 👉 NUEVA TABLA Y MÉTODOS PARA RECUPERACIÓN DE CONTRASEÑA
+const inicializarTablaSolicitudes = async () => {
+    try {
+        const query = `
+            CREATE TABLE IF NOT EXISTS solicitudes_password (
+                id_solicitud INT AUTO_INCREMENT PRIMARY KEY,
+                id_usuario INT NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                motivo VARCHAR(255) DEFAULT 'Olvidó su contraseña',
+                estado ENUM('pendiente', 'atendido') DEFAULT 'pendiente',
+                fecha_solicitud DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+            )
+        `;
+        await db.execute(query);
+    } catch (e) {
+        console.error('Error al inicializar tabla solicitudes_password:', e.message);
+    }
+};
+
+// Se intenta inicializar la tabla de forma asíncrona
+inicializarTablaSolicitudes();
+
+const crearSolicitudResetPassword = async (id_usuario, email) => {
+    await inicializarTablaSolicitudes();
+    // Desactivamos solicitudes anteriores del mismo usuario si estaban pendientes
+    await db.execute(`UPDATE solicitudes_password SET estado = 'atendido' WHERE id_usuario = ? AND estado = 'pendiente'`, [id_usuario]);
+    
+    const query = `
+        INSERT INTO solicitudes_password (id_usuario, email, estado)
+        VALUES (?, ?, 'pendiente')
+    `;
+    const [resultado] = await db.execute(query, [id_usuario, email]);
+    return resultado;
+};
+
+const obtenerSolicitudesPendientes = async () => {
+    await inicializarTablaSolicitudes();
+    const query = `
+        SELECT s.id_solicitud, s.id_usuario, s.email, s.fecha_solicitud, s.estado,
+               u.nombre, u.apellido, p.cedula, p.id_paciente
+        FROM solicitudes_password s
+        JOIN usuarios u ON s.id_usuario = u.id_usuario
+        LEFT JOIN pacientes p ON (s.id_usuario = p.id_usuario OR LOWER(s.email) = LOWER(p.email))
+        WHERE s.estado = 'pendiente'
+        ORDER BY s.fecha_solicitud DESC
+    `;
+    const [filas] = await db.execute(query);
+    return filas;
+};
+
+const atenderSolicitudReset = async (id_usuario, email = null) => {
+    await inicializarTablaSolicitudes();
+    let query = `UPDATE solicitudes_password SET estado = 'atendido' WHERE (id_usuario = ?`;
+    const params = [id_usuario];
+    if (email) {
+        query += ` OR LOWER(email) = LOWER(?)`;
+        params.push(email);
+    }
+    query += `) AND estado = 'pendiente'`;
+    const [resultado] = await db.execute(query, params);
+    return resultado;
+};
+
+module.exports = { 
+    crearUsuario, 
+    obtenerUsuarios, 
+    actualizarUsuario, 
+    eliminarUsuario, 
+    obtenerUsuarioPorEmail, 
+    obtenerUsuarioPorId, 
+    cambiarClave,
+    crearSolicitudResetPassword,
+    obtenerSolicitudesPendientes,
+    atenderSolicitudReset
+};

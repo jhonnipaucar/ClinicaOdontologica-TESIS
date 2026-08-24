@@ -73,8 +73,8 @@
             <polygon points="10,30 30,30 40,40 0,40" :fill="obtenerColor(diente.id, 'lingual')" stroke="#94a3b8" stroke-width="2" @click="aplicarDiagnostico(diente.id, 'lingual')" />
             <rect x="10" y="10" width="20" height="20" :fill="obtenerColor(diente.id, 'oclusal')" stroke="#94a3b8" stroke-width="2" @click="aplicarDiagnostico(diente.id, 'oclusal')" />
             
-            <line v-if="mapaDental[diente.id].estado_general === 'extraccion'" x1="-5" y1="-5" x2="45" y2="45" stroke="#0f172a" stroke-width="6" />
-            <line v-if="mapaDental[diente.id].estado_general === 'extraccion'" x1="45" y1="-5" x2="-5" y2="45" stroke="#0f172a" stroke-width="6" />
+            <line v-if="mapaDental[diente.id].estado_general === 'extraccion'" x1="-5" y1="-5" x2="45" y2="45" stroke="#0f172a" stroke-width="6" pointer-events="none" class="pointer-events-none" />
+            <line v-if="mapaDental[diente.id].estado_general === 'extraccion'" x1="45" y1="-5" x2="-5" y2="45" stroke="#0f172a" stroke-width="6" pointer-events="none" class="pointer-events-none" />
           </g>
           <text :x="diente.tx" :y="diente.ty" text-anchor="middle" class="text-sm font-black" fill="#475569">
             {{ diente.id }}
@@ -189,10 +189,16 @@ const aplicarDiagnostico = (id, cara) => {
       };
     }
     
-  } else {
-    // 🌟 REGLA 2 (Bloqueo Inteligente): Si la herramienta NO es extracción, verificamos si el diente existe
+  } else if (herramientaActual.value === 'sano') {
+    // 🌟 REGLA 2: Si usamos la herramienta 'Sano', desmarcamos la extracción o limpiamos la cara del diente
     if (mapaDental.value[id].estado_general === 'extraccion') {
-      // Mostramos una alerta tipo "Toast" (pequeña, no invasiva)
+      mapaDental.value[id].estado_general = 'sano';
+    }
+    mapaDental.value[id].caras[cara] = 'sano';
+
+  } else {
+    // 🌟 REGLA 3 (Bloqueo Inteligente): Si la herramienta es Caries o Calza y el diente está extraído, mostramos aviso
+    if (mapaDental.value[id].estado_general === 'extraccion') {
       Swal.fire({
         title: 'Diente Extraído',
         text: 'No puedes agregar diagnósticos a un diente ausente.',
@@ -202,7 +208,7 @@ const aplicarDiagnostico = (id, cara) => {
         showConfirmButton: false,
         timer: 3000
       });
-      return; // Detenemos la función para que no pinte nada
+      return;
     }
 
     // Lógica normal para pintar caras si el diente NO está extraído

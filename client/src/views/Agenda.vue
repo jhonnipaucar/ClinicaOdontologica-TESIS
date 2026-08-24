@@ -12,14 +12,27 @@
     </header>
 
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-wrap gap-4 items-center">
-      <div class="flex-1 min-w-[250px]">
+      <div class="flex-1 min-w-[220px]">
         <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Buscar Cita</label>
         <input 
           v-model="busquedaAgenda" 
           type="text" 
-          placeholder="Buscar paciente o motivo..." 
+          placeholder="Buscar por paciente, cédula o motivo..." 
           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm"
         >
+      </div>
+
+      <div class="w-full sm:w-auto min-w-[170px]">
+        <label class="block text-xs font-bold text-slate-500 mb-1 uppercase">Estado</label>
+        <select 
+          v-model="filtroEstado" 
+          class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white text-slate-700 font-medium"
+        >
+          <option value="">Todas (Recientes a Antiguas)</option>
+          <option value="programada">Programadas / Pendientes</option>
+          <option value="completada">Completadas</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
       </div>
 
       <div class="w-full sm:w-auto">
@@ -58,7 +71,12 @@
             </div>
             
             <div>
-              <h3 class="font-bold text-slate-800 text-base">{{ cita.paciente_nombre }} {{ cita.paciente_apellido }}</h3>
+              <h3 class="font-bold text-slate-800 text-base flex flex-wrap items-center gap-2">
+                <span>{{ cita.paciente_nombre }} {{ cita.paciente_apellido }}</span>
+                <span v-if="cita.paciente_cedula" class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  C.I. {{ cita.paciente_cedula }}
+                </span>
+              </h3>
               <p class="text-xs text-slate-400 font-medium mt-0.5">Motivo: {{ cita.motivo }}</p>
               <p class="text-[10px] text-slate-400 font-medium mt-0.5">Dr/a: {{ cita.odontologo_nombre || 'No asignado' }}</p>
             </div>
@@ -188,6 +206,7 @@ const usuarios = ref([]);
 
 const busquedaAgenda = ref('');
 const fechaAgenda = ref('');
+const filtroEstado = ref('');
 
 const doctores = computed(() => {
   return usuarios.value.filter(u => u.rol !== 'cliente');
@@ -257,23 +276,32 @@ const horariosDisponibles = computed(() => {
 // LÓGICA DE LA TABLA Y BÚSQUEDA
 // ==========================================
 const citasFiltradas = computed(() => {
-  return citas.value.filter(cita => {
+  // Ordenamos de la cita más reciente a la más antigua
+  const listaOrdenada = [...citas.value].sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora));
+
+  return listaOrdenada.filter(cita => {
     const texto = busquedaAgenda.value.toLowerCase();
     
     const nombrePaciente = cita.paciente_nombre ? cita.paciente_nombre.toLowerCase() : '';
     const apellidoPaciente = cita.paciente_apellido ? cita.paciente_apellido.toLowerCase() : '';
+    const cedulaPaciente = cita.paciente_cedula ? String(cita.paciente_cedula).toLowerCase() : '';
     const motivo = cita.motivo ? cita.motivo.toLowerCase() : '';
 
-    const coincideTexto = nombrePaciente.includes(texto) || apellidoPaciente.includes(texto) || motivo.includes(texto);
+    const coincideTexto = nombrePaciente.includes(texto) || 
+                          apellidoPaciente.includes(texto) || 
+                          cedulaPaciente.includes(texto) || 
+                          motivo.includes(texto);
     const coincideFecha = fechaAgenda.value ? cita.fecha_hora?.startsWith(fechaAgenda.value) : true;
+    const coincideEstado = filtroEstado.value ? cita.estado === filtroEstado.value : true;
 
-    return coincideTexto && coincideFecha;
+    return coincideTexto && coincideFecha && coincideEstado;
   });
 });
 
 const limpiarFiltrosAgenda = () => {
   busquedaAgenda.value = '';
   fechaAgenda.value = '';
+  filtroEstado.value = '';
 };
 
 // Formateadores visuales para las tarjetas

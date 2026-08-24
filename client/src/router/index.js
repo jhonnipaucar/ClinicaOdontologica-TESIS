@@ -7,6 +7,10 @@ import Bienvenida from '../views/Bienvenida.vue';
 
 const routes = [
   {
+    path: '/',
+    redirect: '/bienvenida'
+  },
+  {
     path: '/bienvenida',
     name: 'Bienvenida',
     component: Bienvenida
@@ -17,22 +21,22 @@ const routes = [
     component: Login
   },
   {
-    path: '/',
+    path: '/dashboard',
     name: 'Dashboard',
     component: Dashboard,
-    meta: { requiereAutenticacion: true } // 🔒 Candado activado
+    meta: { requiereAutenticacion: true }
   },
   {
     path: '/pacientes',
     name: 'Pacientes',
     component: Pacientes,
-    meta: { requiereAutenticacion: true } // 🔒 Candado activado
+    meta: { requiereAutenticacion: true }
   },
   {
     path: '/agenda',
     name: 'Agenda',
     component: Agenda,
-    meta: { requiereAutenticacion: true } // 🔒 Candado activado
+    meta: { requiereAutenticacion: true }
   }
 ]
 
@@ -55,28 +59,19 @@ router.beforeEach((to, from, next) => {
     } catch(e) {}
   }
 
-  // 🌟 REGLA DE ORO: Si alguien entra a la raíz de la plataforma sin estar logueado, va a la Bienvenida
-  if (to.path === '/' && !tieneToken) {
-    return next('/bienvenida');
-  }
-
-  // Escenario A: La ruta es privada y no hay token
+  // Escenario A: La ruta es privada y no hay token -> Redirigir a Login
   if (to.meta.requiereAutenticacion && !tieneToken) {
-    next('/login');
+    return next('/login');
   } 
-  // Escenario B: Ya está logueado e intenta ir a pantallas públicas (Login o Bienvenida)
-  else if ((to.path === '/login' || to.path === '/bienvenida') && tieneToken) {
-    next('/'); // Lo regresamos al panel de control automáticamente
-  } 
-  // Escenario C: ¡ESCUDO! Si es cliente e intenta acceder a rutas prohibidas
-  else if ((to.path === '/agenda' || to.path === '/pacientes') && rolUsuario === 'cliente') {
+
+  // Escenario B: Si es cliente e intenta acceder a rutas prohibidas -> Redirigir a Dashboard
+  if ((to.path === '/agenda' || to.path === '/pacientes') && rolUsuario === 'cliente') {
     console.warn("⚠️ Intento de acceso no autorizado. Bloqueado.");
-    next('/'); // Lo regresamos al panel general
+    return next('/dashboard');
   } 
-  // Escenario D: Todo en orden
-  else {
-    next();
-  }
+
+  // Escenario C: Navegación permitida (Bienvenida, Login, o rutas autorizadas)
+  next();
 });
 
 export default router

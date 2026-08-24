@@ -9,13 +9,23 @@
       </div>
       
       <!-- Contenedor de Botones -->
-      <div class="flex gap-3">
+      <div class="flex gap-3 items-center">
+        <!-- BOTÓN FILTRO DE SOLICITUDES CLAVE -->
+        <button 
+          v-if="solicitudesReset.length > 0" 
+          @click="alternarFiltroSolicitudes" 
+          :class="viendoSoloSolicitudes ? 'bg-amber-600 text-white shadow-md' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'" 
+          class="px-4 py-2.5 rounded-xl font-extrabold transition-all text-sm flex items-center gap-2 border border-amber-300 animate-pulse"
+        >
+          <span>🔑</span> Solicitudes Clave ({{ solicitudesReset.length }})
+        </button>
+
         <!-- BOTÓN DE ALTERNANCIA -->
         <button @click="alternarVista" :class="viendoArchivados ? 'bg-slate-700 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-4 py-2.5 rounded-xl font-bold transition-all text-sm flex items-center gap-2 border border-slate-200">
           <span>{{ viendoArchivados ? '📁 Ver Activos' : '📂 Ver Archivados' }}</span>
         </button>
 
-        <button v-if="!viendoArchivados" @click="abrirModal" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-md shadow-blue-200 transition-all flex items-center gap-2 text-sm">
+        <button v-if="!viendoArchivados" @click="abrirModalCrear" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-md shadow-blue-200 transition-all flex items-center gap-2 text-sm">
           <span>➕</span> Nuevo Paciente
         </button>
       </div>
@@ -73,7 +83,12 @@
             </tr>
             <tr v-for="paciente in pacientesFiltrados" :key="paciente.id_paciente" class="hover:bg-blue-50/30 transition-colors">
               <td class="px-6 py-4 font-mono text-slate-500">{{ paciente.cedula }}</td>
-              <td class="px-6 py-4 font-bold text-slate-800">{{ paciente.nombre }} {{ paciente.apellido }}</td>
+              <td class="px-6 py-4 font-bold text-slate-800">
+                <span>{{ paciente.nombre }} {{ paciente.apellido }}</span>
+                <span v-if="tieneSolicitudPendiente(paciente.id_usuario)" class="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold animate-pulse border border-amber-200">
+                  🔑 Solicitó cambio de clave
+                </span>
+              </td>
               <td class="px-6 py-4">{{ paciente.telefono || 'N/A' }}</td>
               <td class="px-6 py-4">{{ paciente.email }}</td>
               <td class="px-6 py-4 text-center space-x-2">
@@ -81,6 +96,16 @@
                 <!-- Botón para abrir el Odontograma -->
                 <button @click="abrirOdontograma(paciente)" class="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors">
                   🦷 Historial
+                </button>
+
+                <!-- Botón para Editar Paciente -->
+                <button @click="abrirModalEditar(paciente)" title="Editar Paciente" class="text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors">
+                  ✏️ Editar
+                </button>
+
+                <!-- Botón para Cambiar Contraseña (Admin) -->
+                <button @click="abrirResetPasswordAdmin(paciente)" title="Restablecer Contraseña" class="text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors">
+                  🔑 Clave
                 </button>
 
                 <!-- 🌟 NUEVO: Botón archivar se oculta si estamos viendo archivados -->
@@ -103,7 +128,7 @@
     <div v-if="mostrarModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden">
         <div class="bg-blue-600 px-6 py-4 flex justify-between items-center">
-          <h3 class="text-white font-bold text-lg">Registrar Nuevo Paciente</h3>
+          <h3 class="text-white font-bold text-lg">{{ esEdicion ? '✏️ Editar Datos del Paciente' : 'Registrar Nuevo Paciente' }}</h3>
           <button @click="cerrarModal" class="text-blue-200 hover:text-white transition-colors text-2xl font-bold">&times;</button>
         </div>
         <form @submit.prevent="guardarPaciente" class="p-6 space-y-4">
@@ -129,8 +154,8 @@
           </div>
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-bold text-slate-500 mb-1">Celular *</label>
-              <input v-model="form.telefono" type="text" maxlength="10" required class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 text-sm font-mono placeholder-slate-300" placeholder="09XXXXXXXX">
+              <label class="block text-xs font-bold text-slate-500 mb-1">Celular</label>
+              <input v-model="form.telefono" type="text" maxlength="10" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-1 focus:ring-blue-500 text-sm font-mono placeholder-slate-300" placeholder="09XXXXXXXX (Opcional)">
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-500 mb-1">Fecha de Nacimiento *</label>
@@ -143,7 +168,7 @@
           </div>
           <div class="pt-4 flex gap-3 border-t border-slate-100 mt-2">
             <button type="button" @click="cerrarModal" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl transition-colors">Cancelar</button>
-            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition-colors shadow-md">Guardar Paciente</button>
+            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl transition-colors shadow-md">{{ esEdicion ? 'Actualizar Paciente' : 'Guardar Paciente' }}</button>
           </div>
         </form>
       </div>
@@ -185,12 +210,17 @@ import OdontogramaInteractivo from '../components/OdontogramaInteractivo.vue';
 
 const pacientes = ref([]);
 const mostrarModal = ref(false);
+const esEdicion = ref(false);
+const idPacienteEditando = ref(null);
 const mostrarModalOdontograma = ref(false);
 const pacienteSeleccionado = ref(null);
 const viendoArchivados = ref(false);
+const viendoSoloSolicitudes = ref(false);
 
 const filtroTexto = ref('');
 const filtroFecha = ref('');
+
+const solicitudesReset = ref([]);
 
 const form = ref({
   cedula: '',
@@ -204,27 +234,120 @@ const form = ref({
 
 onMounted(() => {
   cargarPacientes();
+  cargarSolicitudesReset();
 });
 
+const alternarFiltroSolicitudes = () => {
+  viendoSoloSolicitudes.value = !viendoSoloSolicitudes.value;
+};
+
+const cargarSolicitudesReset = async () => {
+  try {
+    const respuesta = await api.get('/usuarios/solicitudes-reset');
+    solicitudesReset.value = respuesta.data || [];
+  } catch (error) {
+    solicitudesReset.value = [];
+  }
+};
+
+const tieneSolicitudPendiente = (paciente) => {
+  if (!paciente) return false;
+  return solicitudesReset.value.some(s => 
+    (paciente.id_usuario && Number(s.id_usuario) === Number(paciente.id_usuario)) ||
+    (paciente.email && s.email && s.email.toLowerCase() === paciente.email.toLowerCase())
+  );
+};
+
+const abrirResetPasswordAdmin = async (paciente) => {
+  const solicitud = solicitudesReset.value.find(s => 
+    (paciente.id_usuario && Number(s.id_usuario) === Number(paciente.id_usuario)) ||
+    (paciente.email && s.email && s.email.toLowerCase() === paciente.email.toLowerCase())
+  );
+  
+  const { value: nuevaPassword } = await Swal.fire({
+    title: '🔑 Restablecer Contraseña',
+    html: `
+      <div class="text-left text-xs text-slate-600 mb-4 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <p><strong>Paciente:</strong> ${paciente.nombre} ${paciente.apellido}</p>
+        <p><strong>Cédula:</strong> ${paciente.cedula}</p>
+        <p><strong>Email:</strong> ${paciente.email}</p>
+        ${solicitud ? '<p class="text-amber-700 font-bold bg-amber-100 p-2 rounded-lg mt-2 border border-amber-200">⚠️ Este paciente solicitó restablecer su clave.</p>' : ''}
+      </div>
+    `,
+    input: 'text',
+    inputLabel: 'Nueva contraseña (mínimo 8 caracteres, letras y números):',
+    inputValue: `${paciente.cedula}A1`,
+    inputPlaceholder: 'Ej: 1712345678A1',
+    showCancelButton: true,
+    confirmButtonText: 'Guardar Nueva Clave',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#3b82f6',
+    cancelButtonColor: '#94a3b8',
+    inputValidator: (value) => {
+      if (!value) {
+        return 'Debes ingresar una contraseña';
+      }
+      const tieneLetra = /[a-zA-Z]/.test(value);
+      const tieneNumero = /\d/.test(value);
+      if (value.trim().length < 8 || !tieneLetra || !tieneNumero) {
+        return 'La contraseña debe tener al menos 8 caracteres e incluir letras y números.';
+      }
+    }
+  });
+
+  if (nuevaPassword) {
+    try {
+      await api.put('/usuarios/reset-password-admin', {
+        id_usuario: paciente.id_usuario,
+        email: paciente.email,
+        nuevaPassword: nuevaPassword.trim()
+      });
+
+      Swal.fire({
+        title: '¡Contraseña Actualizada!',
+        text: `La nueva contraseña de ${paciente.nombre} ha sido guardada.`,
+        icon: 'success',
+        confirmButtonColor: '#3b82f6'
+      });
+
+      cargarPacientes();
+      cargarSolicitudesReset();
+    } catch (error) {
+      const mensajeError = error.response?.data?.mensaje || 'Error al restablecer la contraseña.';
+      Swal.fire('Error', mensajeError, 'error');
+    }
+  }
+};
+
 const pacientesFiltrados = computed(() => {
+  const textoBusqueda = filtroTexto.value.trim().toLowerCase();
+  
   return pacientes.value.filter(paciente => {
-    const textoBusqueda = filtroTexto.value.toLowerCase();
-    
+    const coincideFecha = filtroFecha.value ? paciente.fecha_nacimiento?.startsWith(filtroFecha.value) : true;
+    const coincideSolicitud = viendoSoloSolicitudes.value ? tieneSolicitudPendiente(paciente) : true;
+
+    if (!textoBusqueda) {
+      return coincideFecha && coincideSolicitud;
+    }
+
     const nombre = paciente.nombre ? paciente.nombre.toLowerCase() : '';
     const apellido = paciente.apellido ? paciente.apellido.toLowerCase() : '';
     const cedula = paciente.cedula ? String(paciente.cedula) : '';
+    const email = paciente.email ? paciente.email.toLowerCase() : '';
 
-    const coincideTexto = nombre.includes(textoBusqueda) || apellido.includes(textoBusqueda) || cedula.includes(textoBusqueda);
-    
-    const coincideFecha = filtroFecha.value ? paciente.fecha_nacimiento?.startsWith(filtroFecha.value) : true;
+    const textoCompleto = `${nombre} ${apellido} ${cedula} ${email}`;
+    const terminos = textoBusqueda.split(/\s+/);
 
-    return coincideTexto && coincideFecha;
+    const coincideTexto = terminos.every(termino => textoCompleto.includes(termino));
+
+    return coincideTexto && coincideFecha && coincideSolicitud;
   });
 });
 
 const limpiarFiltrosPacientes = () => {
   filtroTexto.value = '';
   filtroFecha.value = '';
+  viendoSoloSolicitudes.value = false;
 };
 
 const cargarPacientes = async () => {
@@ -243,7 +366,32 @@ const alternarVista = () => {
 };
 
 const abrirModal = () => {
+  abrirModalCrear();
+};
+
+const abrirModalCrear = () => {
+  esEdicion.value = false;
+  idPacienteEditando.value = null;
   form.value = { cedula: '', nombre: '', apellido: '', email: '', telefono: '', fecha_nacimiento: '', direccion: '' };
+  mostrarModal.value = true;
+};
+
+const abrirModalEditar = (paciente) => {
+  esEdicion.value = true;
+  idPacienteEditando.value = paciente.id_paciente;
+  let fechaNac = '';
+  if (paciente.fecha_nacimiento) {
+    fechaNac = String(paciente.fecha_nacimiento).split('T')[0];
+  }
+  form.value = {
+    cedula: paciente.cedula || '',
+    nombre: paciente.nombre || '',
+    apellido: paciente.apellido || '',
+    email: paciente.email || '',
+    telefono: paciente.telefono || '',
+    fecha_nacimiento: fechaNac,
+    direccion: paciente.direccion || ''
+  };
   mostrarModal.value = true;
 };
 
@@ -268,9 +416,11 @@ const guardarPaciente = async () => {
     return Swal.fire('Cédula Inválida', 'El número de cédula ingresado no es correcto.', 'error');
   }
 
-  const regexCelular = /^09\d{8}$/;
-  if (!regexCelular.test(form.value.telefono)) {
-    return Swal.fire('Teléfono Inválido', 'El celular debe empezar con 09 y tener exactamente 10 números.', 'error');
+  if (form.value.telefono && form.value.telefono.trim() !== '') {
+    const regexCelular = /^09\d{8}$/;
+    if (!regexCelular.test(form.value.telefono.trim())) {
+      return Swal.fire('Teléfono Inválido', 'El celular debe empezar con 09 y tener exactamente 10 números.', 'error');
+    }
   }
 
   const fechaSeleccionada = new Date(form.value.fecha_nacimiento);
@@ -285,12 +435,17 @@ const guardarPaciente = async () => {
   }
 
   try {
-    await api.post('/pacientes', form.value);
-    Swal.fire({ title: '¡Paciente Guardado!', text: 'Se ha creado la historia clínica y su cuenta de acceso.', icon: 'success', confirmButtonColor: '#3b82f6' });
+    if (esEdicion.value) {
+      await api.put(`/pacientes/${idPacienteEditando.value}`, form.value);
+      Swal.fire({ title: '¡Paciente Actualizado!', text: 'Los datos del paciente han sido actualizados con éxito.', icon: 'success', confirmButtonColor: '#3b82f6' });
+    } else {
+      await api.post('/pacientes', form.value);
+      Swal.fire({ title: '¡Paciente Guardado!', text: 'Se ha creado la historia clínica y su cuenta de acceso.', icon: 'success', confirmButtonColor: '#3b82f6' });
+    }
     cerrarModal();
     cargarPacientes();
   } catch (error) {
-    const mensajeError = error.response?.data?.mensaje || 'Error al guardar el paciente';
+    const mensajeError = error.response?.data?.mensaje || 'Error al procesar la solicitud';
     Swal.fire('Error del Sistema', mensajeError, 'error');
   }
 };
@@ -314,7 +469,8 @@ const eliminarPaciente = async (id) => {
       Swal.fire('Archivado', 'El paciente ha sido archivado.', 'success');
       cargarPacientes();
     } catch (error) {
-      Swal.fire('Error', 'No se pudo archivar al paciente.', 'error');
+      const mensajeError = error.response?.data?.mensaje || 'No se pudo archivar al paciente.';
+      Swal.fire('No se pudo archivar', mensajeError, 'warning');
     }
   }
 };

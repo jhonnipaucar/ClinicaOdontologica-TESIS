@@ -4,6 +4,7 @@ import Pacientes from '../views/Pacientes.vue'
 import Agenda from '../views/Agenda.vue'
 import Login from '../views/Login.vue'
 import Bienvenida from '../views/Bienvenida.vue';
+import Personal from '../views/Personal.vue';
 
 const routes = [
   {
@@ -37,6 +38,12 @@ const routes = [
     name: 'Agenda',
     component: Agenda,
     meta: { requiereAutenticacion: true }
+  },
+  {
+    path: '/personal',
+    name: 'Personal',
+    component: Personal,
+    meta: { requiereAutenticacion: true }
   }
 ]
 
@@ -69,6 +76,12 @@ router.beforeEach((to, from, next) => {
     console.warn("⚠️ Intento de acceso no autorizado. Bloqueado.");
     return next('/dashboard');
   } 
+
+  // Escenario B2: Si no es administrador e intenta acceder a personal -> Redirigir a Dashboard
+  if (to.path === '/personal' && rolUsuario !== 'administrador') {
+    console.warn("⚠️ Intento de acceso no autorizado a Personal. Bloqueado.");
+    return next('/dashboard');
+  }
 
   // Escenario C: Navegación permitida (Bienvenida, Login, o rutas autorizadas)
   next();

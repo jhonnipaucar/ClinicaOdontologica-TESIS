@@ -24,6 +24,11 @@
           <router-link v-if="usuarioActual?.rol !== 'cliente'" to="/agenda" class="flex items-center gap-3 px-4 py-2.5 text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 rounded-xl font-medium transition-all" active-class="bg-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] text-blue-600 font-semibold">
             <span class="text-base">📅</span> Agenda Virtual
           </router-link>
+
+          <!-- Gestionar Personal: Solo para Administradores -->
+          <router-link v-if="usuarioActual?.rol === 'administrador'" to="/personal" class="flex items-center gap-3 px-4 py-2.5 text-slate-500 hover:bg-slate-200/50 hover:text-slate-800 rounded-xl font-medium transition-all" active-class="bg-white shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] text-blue-600 font-semibold">
+            <span class="text-base">⚙️</span> Gestionar Personal
+          </router-link>
         </nav>
       </div> 
 

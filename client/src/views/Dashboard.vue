@@ -4,22 +4,22 @@
     <header class="flex justify-between items-end mb-6">
       <div>
         <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">
-          {{ esAdministrador ? 'Panel de Control' : 'Mi Portal Dental' }}
+          {{ esPersonal ? 'Panel de Control' : 'Mi Portal Dental' }}
         </h1>
         <p class="text-sm text-slate-500 font-medium mt-1">
-          {{ esAdministrador ? 'Bienvenido al ecosistema de gestión dental premium.' : 'Revisa tus próximos turnos y tu historial clínico.' }}
+          {{ esPersonal ? 'Bienvenido al ecosistema de gestión dental premium.' : 'Revisa tus próximos turnos y tu historial clínico.' }}
         </p>
       </div>
       
-      <router-link v-if="esAdministrador" to="/agenda" class="px-5 py-2.5 text-sm bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-lg shadow-[0_4px_14px_0_rgba(59,130,246,0.39)] transition-all">
+      <router-link v-if="esPersonal" to="/agenda" class="px-5 py-2.5 text-sm bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-lg shadow-[0_4px_14px_0_rgba(59,130,246,0.39)] transition-all">
         + Nueva Cita
       </router-link>
     </header>
 
-    <div v-if="esAdministrador">
+    <div v-if="esPersonal">
       
       <!-- Banner de Notificación de Solicitudes de Clave -->
-      <div v-if="solicitudesReset.length > 0" class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-sm">
+      <div v-if="esAdministrador && solicitudesReset.length > 0" class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-sm">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-amber-500 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-sm">
             🔑
@@ -157,7 +157,7 @@
     </div>
 
     <!-- MODAL ADMINISTRADOR (DÍA) -->
-    <div v-if="mostrarModal && esAdministrador" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div v-if="mostrarModal && esPersonal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[80vh]">
         <div class="bg-blue-600 px-6 py-4 flex justify-between items-center shrink-0">
           <div>
@@ -219,6 +219,7 @@ import OdontogramaInteractivo from '../components/OdontogramaInteractivo.vue';
 const usuarioGuardado = JSON.parse(localStorage.getItem('usuario') || '{}');
 const rolActual = ref(usuarioGuardado.rol || 'cliente'); 
 const esAdministrador = computed(() => rolActual.value === 'administrador');
+const esPersonal = computed(() => rolActual.value === 'administrador' || rolActual.value === 'odontologo');
 
 // Datos del Backend
 const pacientes = ref([]);

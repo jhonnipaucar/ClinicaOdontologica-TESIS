@@ -12,7 +12,7 @@
       <div class="flex gap-3 items-center">
         <!-- BOTÓN FILTRO DE SOLICITUDES CLAVE -->
         <button 
-          v-if="solicitudesReset.length > 0" 
+          v-if="esAdministrador && solicitudesReset.length > 0" 
           @click="alternarFiltroSolicitudes" 
           :class="viendoSoloSolicitudes ? 'bg-amber-600 text-white shadow-md' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'" 
           class="px-4 py-2.5 rounded-xl font-extrabold transition-all text-sm flex items-center gap-2 border border-amber-300 animate-pulse"
@@ -85,7 +85,7 @@
               <td class="px-6 py-4 font-mono text-slate-500">{{ paciente.cedula }}</td>
               <td class="px-6 py-4 font-bold text-slate-800">
                 <span>{{ paciente.nombre }} {{ paciente.apellido }}</span>
-                <span v-if="tieneSolicitudPendiente(paciente.id_usuario)" class="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold animate-pulse border border-amber-200">
+                <span v-if="esAdministrador && tieneSolicitudPendiente(paciente)" class="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold animate-pulse border border-amber-200">
                   🔑 Solicitó cambio de clave
                 </span>
               </td>
@@ -104,7 +104,7 @@
                 </button>
 
                 <!-- Botón para Cambiar Contraseña (Admin) -->
-                <button @click="abrirResetPasswordAdmin(paciente)" title="Restablecer Contraseña" class="text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors">
+                <button v-if="esAdministrador" @click="abrirResetPasswordAdmin(paciente)" title="Restablecer Contraseña" class="text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg font-bold text-xs transition-colors">
                   🔑 Clave
                 </button>
 
@@ -208,6 +208,10 @@ import Swal from 'sweetalert2';
 import { validarCedulaEcuatoriana } from '../utils/validaciones';
 import OdontogramaInteractivo from '../components/OdontogramaInteractivo.vue';
 
+// Control de Roles
+const usuarioGuardado = JSON.parse(localStorage.getItem('usuario') || '{}');
+const esAdministrador = computed(() => usuarioGuardado.rol === 'administrador');
+
 const pacientes = ref([]);
 const mostrarModal = ref(false);
 const esEdicion = ref(false);
@@ -259,6 +263,15 @@ const tieneSolicitudPendiente = (paciente) => {
 };
 
 const abrirResetPasswordAdmin = async (paciente) => {
+  if (!esAdministrador.value) {
+    return Swal.fire({
+      title: 'Acceso Denegado',
+      text: 'Solo el administrador puede restablecer contraseñas.',
+      icon: 'error',
+      confirmButtonColor: '#ef4444'
+    });
+  }
+  
   const solicitud = solicitudesReset.value.find(s => 
     (paciente.id_usuario && Number(s.id_usuario) === Number(paciente.id_usuario)) ||
     (paciente.email && s.email && s.email.toLowerCase() === paciente.email.toLowerCase())
